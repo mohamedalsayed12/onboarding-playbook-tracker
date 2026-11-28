@@ -44,7 +44,7 @@ DEFAULT_PLAYBOOK_STEPS: tuple[PlaybookStepSpec, ...] = (
     PlaybookStepSpec(
         stage=UserStage.ACTIVATED,
         position=1,
-        title="48-hour product orientation",
+        title="30-minute guided walkthrough",
         description=(
             "Complete the guided walkthrough: connect to the customer "
             "landscape and see how the product reads their custom systems."
