@@ -272,3 +272,52 @@ def test_customer_admin_cannot_create_tenant(
         json={"name": "Should Not Exist GmbH"},
     )
     assert response.status_code == 403
+
+
+def test_customer_admin_cannot_reach_foreign_user_through_own_tenant_path(
+    client: TestClient,
+    db_session: Session,
+    frozen_clock: FrozenClock,
+) -> None:
+    """A user id from tenant B must not resolve under tenant A's URL (IDOR)."""
+    headers, _ = bootstrap_strategist(client, db_session, frozen_clock)
+    tenant_a = create_tenant_as_strategist(client, headers, name="Tenant A GmbH")
+    tenant_b = create_tenant_as_strategist(client, headers, name="Tenant B AG")
+    invite = client.post(
+        f"/tenants/{tenant_b}/invites",
+        headers=headers,
+        json={"email": "b-user@example.com", "sap_role": "analyst"},
+    ).json()
+    accepted = client.post(
+        "/invites/accept",
+        json={"token": invite["token"], "password": "secure-password-1"},
+    )
+    assert accepted.status_code == 200
+    foreign_user_id = invite["user_id"]
+
+    create_customer_admin(
+        db_session,
+        tenant_id=tenant_a,
+        email="admin-a@example.com",
+        password="secure-password-1",
+        now=frozen_clock(),
+    )
+    admin_a = login_headers(
+        client,
+        email="admin-a@example.com",
+        password="secure-password-1",
+        tenant_id=tenant_a,
+    )
+
+    advance = client.post(
+        f"/tenants/{tenant_a}/users/{foreign_user_id}/advance", headers=admin_a
+    )
+    assert advance.status_code == 404
+    next_steps = client.get(
+        f"/tenants/{tenant_a}/users/{foreign_user_id}/next-steps", headers=admin_a
+    )
+    assert next_steps.status_code == 404
+
+    users_b = client.get(f"/tenants/{tenant_b}/users", headers=headers).json()
+    stages = {item["id"]: item["stage"] for item in users_b["items"]}
+    assert stages[foreign_user_id] == "activated"
