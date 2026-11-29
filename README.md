@@ -10,6 +10,11 @@ Multi-tenant customer onboarding API and dashboard: create accounts, invite user
 
 Stack: FastAPI · PostgreSQL · Redis · Docker.
 
+**At a glance**
+
+- **Business workflow:** create customer tenants, invite users, advance onboarding stages, apply a reusable playbook, and spot people who are stuck and may need support.
+- **Engineering decisions:** tenant-scoped JWT access (404 for other tenants' data), one-step-at-a-time stage transitions with an audit trail of stage events, Redis summary caching invalidated after commit, Alembic migrations, and an integration test suite that runs against real PostgreSQL and Redis.
+
 | | |
 | --- | --- |
 | Dashboard | <https://mohamedalsayed12.github.io/onboarding-demo/> |
@@ -97,6 +102,20 @@ Each fictional account seeds about 100 end users (developers, analysts, process 
 | Demo Logistics AG | Peter Lang, Sofia Meier, Henrik Wolf, Clara Neumann, Tobias Klein |
 
 Emails are the lowercase name plus `@example.com` (for example `dana.vogel@example.com`).
+
+## Running tests
+
+The suite is mostly integration tests, so it needs PostgreSQL and Redis. `tests/conftest.py` defaults to the Compose `postgres_test` service on port `5435` and Redis on `6379`.
+
+```bash
+uv sync --group dev
+docker compose up -d postgres_test redis
+make lint       # ruff check + format check
+make typecheck  # mypy --strict
+make test       # pytest
+```
+
+To point the tests at other instances, set `DATABASE_URL` and `REDIS_URL` before running `pytest`. CI (`.github/workflows/ci.yml`) runs the same lint, typecheck and test steps against Postgres 16 and Redis 7 service containers.
 
 ## Make targets
 
